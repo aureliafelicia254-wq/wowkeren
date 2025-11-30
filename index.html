@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Galaxy Defender</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Roboto:wght@400;700&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #0d0d1a;
+            font-family: 'Roboto', sans-serif;
+            color: white;
+            touch-action: none; /* Mencegah zoom pada mobile */
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.2);
+            border-radius: 8px;
+            background: linear-gradient(to bottom, #0f0c29, #302b63, #24243e);
+        }
+
+        /* UI Overlays */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        /* Start Screen & Game Over */
+        #start-screen, #game-over-screen {
+            background: rgba(0, 0, 0, 0.85);
+            pointer-events: auto;
+            backdrop-filter: blur(5px);
+            z-index: 10;
+        }
+
+        h1 {
+            font-family: 'Fredoka One', cursive;
+            font-size: 3rem;
+            color: #00ffff;
+            text-shadow: 0 0 20px #00ffff;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        p {
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+            color: #ddd;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #ff00cc, #3333ff);
+            border: none;
+            padding: 15px 40px;
+            color: white;
+            font-family: 'Fredoka One', cursive;
+            font-size: 1.5rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 5px 15px rgba(51, 51, 255, 0.4);
+            margin: 10px;
+            pointer-events: auto;
+            text-transform: uppercase;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 25px rgba(51, 51, 255, 0.6);
+        }
+
+        .btn-secondary {
+            background: #444;
+            font-size: 1rem;
+            padding: 10px 25px;
+        }
+
+        /* HUD (Heads Up Display) */
+        #hud {
+            justify-content: flex-start;
+            align-items: flex-start;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 20px;
+            border-radius: 20px;
+            margin-right: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-family: 'Fredoka One', cursive;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        #score-display { color: #ffe600; }
+        #level-display { color: #00ff99; }
+        
+        /* Boss Health Bar */
+        #boss-hud {
+            position: absolute;
+            top: 80px;
+            width: 100%;
+            display: none; /* Hidden by default */
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        
+        .boss-label {
+            font-family: 'Fredoka One', cursive;
+            color: #ff0055;
+            text-shadow: 0 0 10px red;
+            margin-bottom: 5px;
+            font-size: 1.2rem;
+            animation: pulse 1s infinite;
+        }
+
+        .health-bar-container {
+            width: 50%;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid #fff;
+        }
+
+        .health-bar-fill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff0000, #ff6600);
+            transition: width 0.2s;
+        }
+
+        /* Footer Credit */
+        .footer-credit {
+            position: absolute;
+            bottom: 10px;
+            right: 20px;
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.6);
+            font-family: monospace;
+            z-index: 5;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 10px;
+            border-radius: 5px;
+            pointer-events: none;
+        }
+
+        /* Modal Cara Bermain */
+        #tutorial-modal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80%;
+            max-width: 500px;
+            background: #2a2a40;
+            padding: 30px;
+            border-radius: 20px;
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+            z-index: 20;
+            text-align: left;
+        }
+
+        #tutorial-modal h2 {
+            margin-top: 0;
+            color: #00ffff;
+            text-align: center;
+            font-family: 'Fredoka One', cursive;
+        }
+
+        #tutorial-modal ul {
+            line-height: 1.6;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 1.5rem;
+            color: #ff0055;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* Mobile Controls */
+        #mobile-controls {
+            position: absolute;
+            bottom: 50px;
+            width: 100%;
+            display: none; /* Shown via JS on touch devices */
+            justify-content: space-between;
+            padding: 0 20px;
+            box-sizing: border-box;
+            pointer-events: auto;
+            z-index: 100;
+        }
+
+        .control-btn {
+            width: 70px;
+            height: 70px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            border: 2px solid white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            user-select: none;
+        }
+        
+        .control-btn:active { background: rgba(255, 255, 255, 0.5); }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        /* Hide elements initially */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="ui-layer">
+        <h1>NEON GALAXY</h1>
+        <p>Siap untuk tantangan luar angkasa?</p>
+        <button class="btn" onclick="startGame()">MULAI MAIN</button>
+        <button class="btn btn-secondary" onclick="showTutorial()">Cara Bermain</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="ui-layer hidden">
+        <h1 id="game-over-title">GAME OVER</h1>
+        <p>Skor Akhir: <span id="final-score">0</span></p>
+        <button class="btn" onclick="resetGame()">Coba Lagi</button>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="ui-layer hidden">
+        <div class="stat-box">Skor: <span id="score">0</span></div>
+        <div class="stat-box">Level: <span id="level">1</span></div>
+    </div>
+
+    <!-- Boss HUD -->
+    <div id="boss-hud">
+        <div class="boss-label">⚠️ PERINGATAN BOSS ⚠️</div>
+        <div class="health-bar-container">
+            <div id="boss-health" class="health-bar-fill"></div>
+        </div>
+    </div>
+
+    <!-- Tutorial Modal -->
+    <div id="tutorial-modal">
+        <span class="close-btn" onclick="closeTutorial()">&times;</span>
+        <h2>Cara Bermain</h2>
+        <ul>
+            <li>🚀 <strong>Gerakan:</strong> Gunakan Panah Kiri/Kanan (Keyboard) atau tombol layar (HP).</li>
+            <li>🔫 <strong>Menembak:</strong> Tekan Spasi (Keyboard) atau tombol Tembak (HP).</li>
+            <li>👾 <strong>Musuh:</strong> Hancurkan bentuk-bentuk geometri yang jatuh.</li>
+            <li>💀 <strong>BOSS:</strong> Di akhir setiap level, Boss raksasa akan muncul. Hindari pelurunya dan tembak terus sampai hancur!</li>
+            <li>❤️ <strong>Nyawa:</strong> Jangan sampai tertabrak musuh atau peluru Boss.</li>
+        </ul>
+    </div>
+
+    <!-- Footer Credit -->
+    <div class="footer-credit">
+        Dibuat oleh: Laurentia Felicia Aurelia Mayorga XI-B/16
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="mobile-controls">
+        <div style="display: flex; gap: 20px;">
+            <div class="control-btn" id="btn-left">⬅️</div>
+            <div class="control-btn" id="btn-right">➡️</div>
+        </div>
+        <div class="control-btn" id="btn-shoot">🔥</div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // UI Elements
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const hud = document.getElementById('hud');
+    const scoreEl = document.getElementById('score');
+    const finalScoreEl = document.getElementById('final-score');
+    const levelEl = document.getElementById('level');
+    const bossHud = document.getElementById('boss-hud');
+    const bossHealthBar = document.getElementById('boss-health');
+    const tutorialModal = document.getElementById('tutorial-modal');
+    const mobileControls = document.getElementById('mobile-controls');
+
+    // Game State
+    let gameLoopId;
+    let score = 0;
+    let level = 1;
+    let isGameOver = false;
+    let frames = 0;
+    
+    // Check mobile
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    if (isMobile) mobileControls.style.display = 'flex';
+
+    // Game Objects
+    let player;
+    let bullets = [];
+    let enemies = [];
+    let particles = [];
+    let boss = null;
+    let enemyBullets = [];
+
+    // Settings
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Input Handling
+    const keys = {
+        ArrowLeft: false,
+        ArrowRight: false,
+        Space: false
+    };
+
+    window.addEventListener('keydown', (e) => {
+        if(e.code === 'Space') keys.Space = true;
+        if(e.code === 'ArrowLeft') keys.ArrowLeft = true;
+        if(e.code === 'ArrowRight') keys.ArrowRight = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if(e.code === 'Space') keys.Space = false;
+        if(e.code === 'ArrowLeft') keys.ArrowLeft = false;
+        if(e.code === 'ArrowRight') keys.ArrowRight = false;
+    });
+
+    // Mobile Input
+    const btnLeft = document.getElementById('btn-left');
+    const btnRight = document.getElementById('btn-right');
+    const btnShoot = document.getElementById('btn-shoot');
+
+    const addTouch = (elem, code) => {
+        elem.addEventListener('touchstart', (e) => { e.preventDefault(); keys[code] = true; });
+        elem.addEventListener('touchend', (e) => { e.preventDefault(); keys[code] = false; });
+    };
+    addTouch(btnLeft, 'ArrowLeft');
+    addTouch(btnRight, 'ArrowRight');
+    addTouch(btnShoot, 'Space');
+
+    // Classes
+    class Player {
+        constructor() {
+            this.width = 40;
+            this.height = 40;
+            this.x = canvas.width / 2 - this.width / 2;
+            this.y = canvas.height - 100;
+            this.speed = 7;
+            this.color = '#00ffff';
+            this.lastShot = 0;
+        }
+
+        draw() {
+            ctx.fillStyle = this.color;
+            // Draw a futuristic ship shape
+            ctx.beginPath();
+            ctx.moveTo(this.x + this.width/2, this.y);
+            ctx.lineTo(this.x + this.width, this.y + this.height);
+            ctx.lineTo(this.x + this.width/2, this.y + this.height - 10);
+            ctx.lineTo(this.x, this.y + this.height);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Engine glow
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = this.color;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        update() {
+            if (keys.ArrowLeft && this.x > 0) this.x -= this.speed;
+            if (keys.ArrowRight && this.x < canvas.width - this.width) this.x += this.speed;
+
+            if (keys.Space && frames - this.lastShot > 15) {
+                bullets.push(new Bullet(this.x + this.width / 2, this.y));
+                this.lastShot = frames;
+            }
+        }
+    }
+
+    class Bullet {
+        constructor(x, y) {
+            this.x = x;
+            this.y = y;
+            this.radius = 4;
+            this.speed = 10;
+            this.color = '#ffff00';
+        }
+
+        draw() {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+        }
+
+        update() {
+            this.y -= this.speed;
+        }
+    }
+
+    class Enemy {
+        constructor() {
+            this.radius = 20;
+            this.x = Math.random() * (canvas.width - this.radius * 2) + this.radius;
+            this.y = -50;
+            this.speed = Math.random() * 2 + 1 + (level * 0.5);
+            this.color = `hsl(${Math.random() * 360}, 50%, 50%)`;
+            this.type = Math.random() > 0.8 ? 'fast' : 'normal';
+            if (this.type === 'fast') {
+                this.speed *= 1.5;
+                this.color = '#ff0055';
+            }
+        }
+
+        draw() {
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            if (this.type === 'normal') {
+                // Square
+                ctx.rect(this.x - this.radius, this.y - this.radius, this.radius*2, this.radius*2);
+            } else {
+                // Triangle
+                ctx.moveTo(this.x, this.y - this.radius);
+                ctx.lineTo(this.x + this.radius, this.y + this.radius);
+                ctx.lineTo(this.x - this.radius, this.y + this.radius);
+            }
+            ctx.fill();
+        }
+
+        update() {
+            this.y += this.speed;
+        }
+    }
+
+    class Boss {
+        constructor() {
+            this.width = 150;
+            this.height = 80;
+            this.x = canvas.width / 2 - this.width / 2;
+            this.y = -150; // Start off screen
+            this.targetY = 80;
+            this.hp = 20 + (level * 15);
+            this.maxHp = this.hp;
+            this.speed = 2;
+            this.direction = 1;
+            this.color = '#ff0000';
+            this.entered = false;
+        }
+
+        draw() {
+            ctx.fillStyle = this.color;
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = 'red';
+            // Simple Boss Shape
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y);
+            ctx.lineTo(this.x + this.width, this.y);
+            ctx.lineTo(this.x + this.width - 20, this.y + this.height);
+            ctx.lineTo(this.x + 20, this.y + this.height);
+            ctx.closePath();
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // Eyes
+            ctx.fillStyle = 'yellow';
+            ctx.fillRect(this.x + 30, this.y + 30, 20, 20);
+            ctx.fillRect(this.x + this.width - 50, this.y + 30, 20, 20);
+        }
+
+        update() {
+            // Entrance
+            if (!this.entered) {
+                if (this.y < this.targetY) {
+                    this.y += 2;
+                } else {
+                    this.entered = true;
+                    bossHud.style.display = 'flex';
+                }
+                return;
+            }
+
+            // Movement
+            this.x += this.speed * this.direction;
+            if (this.x + this.width > canvas.width || this.x < 0) {
+                this.direction *= -1;
+            }
+
+            // Shooting
+            if (frames % 40 === 0) {
+                enemyBullets.push(new EnemyBullet(this.x + this.width / 2, this.y + this.height));
+                // Extra bullets for higher levels
+                if(level > 1) {
+                     enemyBullets.push(new EnemyBullet(this.x + 20, this.y + this.height));
+                     enemyBullets.push(new EnemyBullet(this.x + this.width - 20, this.y + this.height));
+                }
+            }
+        }
+    }
+
+    class EnemyBullet {
+        constructor(x, y) {
+            this.x = x;
+            this.y = y;
+            this.radius = 6;
+            this.speed = 6;
+            this.color = '#ff9900';
+        }
+
+        draw() {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+        }
+
+        update() {
+            this.y += this.speed;
+        }
+    }
+
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x;
+            this.y = y;
+            this.radius = Math.random() * 3 + 1;
+            this.color = color;
+            this.velocity = {
+                x: (Math.random() - 0.5) * 5,
+                y: (Math.random() - 0.5) * 5
+            };
+            this.alpha = 1;
+        }
+
+        draw() {
+            ctx.save();
+            ctx.globalAlpha = this.alpha;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+            ctx.restore();
+        }
+
+        update() {
+            this.x += this.velocity.x;
+            this.y += this.velocity.y;
+            this.alpha -= 0.02;
+        }
+    }
+
+    // Logic Functions
+    function createExplosion(x, y, color) {
+        for (let i = 0; i < 10; i++) {
+            particles.push(new Particle(x, y, color));
+        }
+    }
+
+    function checkCollisions() {
+        // Bullet hit Enemy
+        bullets.forEach((bullet, bIndex) => {
+            // Check Normal Enemies
+            enemies.forEach((enemy, eIndex) => {
+                const dist = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
+                if (dist - enemy.radius - bullet.radius < 1) {
+                    createExplosion(enemy.x, enemy.y, enemy.color);
+                    setTimeout(() => {
+                        bullets.splice(bIndex, 1);
+                        enemies.splice(eIndex, 1);
+                    }, 0);
+                    score += 10;
+                    scoreEl.innerText = score;
+                }
+            });
+
+            // Check Boss
+            if (boss && boss.entered) {
+                if (bullet.x > boss.x && bullet.x < boss.x + boss.width &&
+                    bullet.y > boss.y && bullet.y < boss.y + boss.height) {
+                    
+                    boss.hp--;
+                    bossHealthBar.style.width = `${(boss.hp / boss.maxHp) * 100}%`;
+                    createExplosion(bullet.x, bullet.y, 'white');
+                    bullets.splice(bIndex, 1);
+
+                    if (boss.hp <= 0) {
+                        // Boss Dead
+                        createExplosion(boss.x + boss.width/2, boss.y + boss.height/2, 'red');
+                        score += 500;
+                        scoreEl.innerText = score;
+                        level++;
+                        levelEl.innerText = level;
+                        boss = null;
+                        bossHud.style.display = 'none';
+                        // Clear enemy bullets
+                        enemyBullets = [];
+                    }
+                }
+            }
+        });
+
+        // Enemy hit Player
+        enemies.forEach((enemy) => {
+             const dist = Math.hypot(player.x + player.width/2 - enemy.x, player.y + player.height/2 - enemy.y);
+             if (dist < enemy.radius + 20) {
+                 endGame();
+             }
+        });
+        
+        // Enemy Bullet hit Player
+        enemyBullets.forEach((bullet) => {
+             const dist = Math.hypot(player.x + player.width/2 - bullet.x, player.y + player.height/2 - bullet.y);
+             if (dist < bullet.radius + 20) {
+                 endGame();
+             }
+        });
+
+        // Boss Body hit Player
+        if (boss && boss.entered) {
+             if (player.x < boss.x + boss.width &&
+                player.x + player.width > boss.x &&
+                player.y < boss.y + boss.height &&
+                player.height + player.y > boss.y) {
+                 endGame();
+             }
+        }
+    }
+
+    function startGame() {
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        hud.classList.remove('hidden');
+        
+        player = new Player();
+        bullets = [];
+        enemies = [];
+        particles = [];
+        enemyBullets = [];
+        boss = null;
+        score = 0;
+        level = 1;
+        frames = 0;
+        scoreEl.innerText = score;
+        levelEl.innerText = level;
+        bossHud.style.display = 'none';
+
+        isGameOver = false;
+        isPaused = false;
+        
+        animate();
+    }
+
+    function resetGame() {
+        startGame();
+    }
+
+    function endGame() {
+        isGameOver = true;
+        cancelAnimationFrame(gameLoopId);
+        gameOverScreen.classList.remove('hidden');
+        finalScoreEl.innerText = score;
+        bossHud.style.display = 'none';
+    }
+
+    // Modal logic
+    function showTutorial() {
+        tutorialModal.style.display = 'block';
+    }
+    function closeTutorial() {
+        tutorialModal.style.display = 'none';
+    }
+
+    // Main Loop
+    function animate() {
+        if (isGameOver) return;
+        gameLoopId = requestAnimationFrame(animate);
+        ctx.fillStyle = 'rgba(13, 13, 26, 0.3)'; // Trail effect
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        player.draw();
+        player.update();
+
+        // Particle handling
+        particles.forEach((particle, index) => {
+            if (particle.alpha <= 0) particles.splice(index, 1);
+            else {
+                particle.update();
+                particle.draw();
+            }
+        });
+
+        // Bullet handling
+        bullets.forEach((bullet, index) => {
+            if (bullet.y < 0) setTimeout(() => bullets.splice(index, 1), 0);
+            else {
+                bullet.update();
+                bullet.draw();
+            }
+        });
+
+        // Enemy Bullet handling
+        enemyBullets.forEach((bullet, index) => {
+            if (bullet.y > canvas.height) setTimeout(() => enemyBullets.splice(index, 1), 0);
+            else {
+                bullet.update();
+                bullet.draw();
+            }
+        });
+
+        // Spawning Logic
+        // Only spawn enemies if Boss is NOT active
+        if (!boss) {
+            // Level difficulty logic
+            const spawnRate = Math.max(20, 100 - (level * 10)); 
+            
+            if (frames % spawnRate === 0) {
+                enemies.push(new Enemy());
+            }
+
+            // Check if boss should spawn (every 1000 points roughly, simplified to kills for now)
+            // Let's make it time based or score based per level.
+            // Simplified: Boss appears every time you clear a wave equivalent to 15 * level enemies
+            // Or simpler: Boss appears if score > level * 300
+            if (score >= level * 300 && score > 0) {
+                boss = new Boss();
+            }
+        } else {
+            // Boss is active
+            boss.update();
+            boss.draw();
+        }
+
+        // Enemy handling
+        enemies.forEach((enemy, index) => {
+            if (enemy.y > canvas.height) {
+                setTimeout(() => enemies.splice(index, 1), 0);
+            } else {
+                enemy.update();
+                enemy.draw();
+            }
+        });
+
+        checkCollisions();
+        frames++;
+    }
+
+</script>
+</body>
+</html>
